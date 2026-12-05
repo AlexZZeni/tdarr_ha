@@ -10,6 +10,22 @@ REQUEST_TIMEOUT = 30
 AUTH_ERROR_SNIPPETS = ("Invalid API key", "No auth token provided")
 
 
+def _as_id_dict(items):
+    """Return ``items`` as a dict keyed by ``_id``.
+
+    Accepts a dict (returned unchanged), a list of objects (keyed by their
+    ``_id``, falling back to the list index) or anything else (empty dict).
+    """
+    if isinstance(items, dict):
+        return items
+    if isinstance(items, list):
+        return {
+            str(item.get("_id", index)) if isinstance(item, dict) else str(index): item
+            for index, item in enumerate(items)
+        }
+    return {}
+
+
 class TdarrError(Exception):
     """Base exception for Tdarr API errors."""
 
@@ -78,7 +94,17 @@ class Server:
         return self._request("POST", endpoint, payload)
 
     def getNodes(self):
-        return self._get("get-nodes")
+        """Return the connected nodes as a dict keyed by node ID.
+
+        Tdarr 2.x returns a dict keyed by node ID, while Tdarr 3.x returns a
+        list (``[]`` when no node is connected). Normalise both, including each
+        node's ``workers``, so the rest of the integration can rely on dicts.
+        """
+        nodes = _as_id_dict(self._get("get-nodes"))
+        for node in nodes.values():
+            if isinstance(node, dict) and "workers" in node:
+                node["workers"] = _as_id_dict(node["workers"])
+        return nodes
 
     def getStatus(self):
         return self._get("status")

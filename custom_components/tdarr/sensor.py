@@ -9,6 +9,16 @@ from .const import COORDINATOR, DOMAIN, SENSORS
 _LOGGER = logging.getLogger(__name__)
 
 
+def _fps(worker) -> float:
+    """Return a worker's FPS as a number (0 when missing or not numeric)."""
+    if not isinstance(worker, dict):
+        return 0
+    try:
+        return float(worker.get("fps") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     """Add the Entities from the config."""
     coordinator = hass.data[DOMAIN][config_entry.entry_id][COORDINATOR]
@@ -123,7 +133,7 @@ class TdarrSensor(TdarrEntity, SensorEntity):
                 if node is None:
                     return None
                 return sum(
-                    worker.get("fps", 0) for worker in node.get("workers", {}).values()
+                    _fps(worker) for worker in node.get("workers", {}).values()
                 )
             if self.type == "stats_spacesaved":
                 return round(self.coordinator.data.get("stats", {}).get("sizeDiff", 0), 2)
@@ -146,7 +156,7 @@ class TdarrSensor(TdarrEntity, SensorEntity):
                 fps = 0
                 for node in self.coordinator.data.get("nodes", {}).values():
                     for worker in node.get("workers", {}).values():
-                        fps += worker.get("fps", 0)
+                        fps += _fps(worker)
                 return fps
 
         if ftype == "attributes":

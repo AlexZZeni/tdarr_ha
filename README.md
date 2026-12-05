@@ -1,5 +1,16 @@
 # Tdarr Home Assistant Integration
 
+> **Fork of [itchannel/tdarr_ha](https://github.com/itchannel/tdarr_ha).**
+> Based on the unreleased upstream `1.19` branch (fixes for #39, #46 and #35),
+> plus compatibility fixes for Tdarr 3.x:
+> - `get-nodes` returns a list in Tdarr 3.x (`[]` with no nodes connected),
+>   which crashed setup; nodes and their workers are now normalised to dicts.
+> - Worker FPS values that are missing or not numeric no longer break the FPS sensors.
+>
+> Tested with Tdarr 3.11.00 and Home Assistant 2026.12. Install by adding this
+> repository to HACS as a custom repository (category *Integration*). This fork is
+> meant to be temporary, until upstream releases these fixes.
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge)](https://github.com/custom-components/hacs)
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/itchannel)
