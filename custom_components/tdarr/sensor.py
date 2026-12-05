@@ -31,6 +31,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     )
 
     known: set[str] = set()
+    known_nodes = coordinator.known_nodes["sensor"]
 
     def _async_add_dynamic_entities() -> None:
         """Add entities for nodes/libraries discovered after setup."""
@@ -42,8 +43,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 new_sensors.append(TdarrSensor(coordinator, library, options, "library"))
         for node in coordinator.data.get("nodes", {}).values():
             key = "node_" + node.get("nodeName", node.get("_id", ""))
-            if key not in known:
-                known.add(key)
+            if key not in known_nodes:
+                known_nodes.add(key)
                 new_sensors.append(TdarrSensor(coordinator, node, options, "node"))
                 new_sensors.append(TdarrSensor(coordinator, node, options, "nodefps"))
         if new_sensors:

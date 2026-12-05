@@ -21,7 +21,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         for value in SWITCHES.values()
     )
 
-    known: set[str] = set()
+    known = coordinator.known_nodes["switch"]
 
     def _async_add_dynamic_entities() -> None:
         """Add pause switches for nodes discovered after setup."""

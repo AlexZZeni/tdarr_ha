@@ -12,6 +12,8 @@ from .const import (
     DOMAIN,
     LIBRARY_SCAN_INTERVAL,
     LIBRARY_SCAN_INTERVAL_DEFAULT,
+    NODE_REMOVE_AFTER,
+    NODE_REMOVE_AFTER_DEFAULT,
     SERVERIP,
     SERVERPORT,
     UPDATE_INTERVAL,
@@ -152,6 +154,12 @@ class OptionsFlow(config_entries.OptionsFlow):
                     LIBRARY_SCAN_INTERVAL, LIBRARY_SCAN_INTERVAL_DEFAULT
                 ),
             ): vol.All(vol.Coerce(int), vol.Range(min=60)),
+            vol.Optional(
+                NODE_REMOVE_AFTER,
+                default=self.config_entry.options.get(
+                    NODE_REMOVE_AFTER, NODE_REMOVE_AFTER_DEFAULT
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=0)),
             vol.Optional(
                 APIKEY,
                 default=self.config_entry.data.get(APIKEY, ""),

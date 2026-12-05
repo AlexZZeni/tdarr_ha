@@ -6,6 +6,10 @@
 > - `get-nodes` returns a list in Tdarr 3.x (`[]` with no nodes connected),
 >   which crashed setup; nodes and their workers are now normalised to dicts.
 > - Worker FPS values that are missing or not numeric no longer break the FPS sensors.
+> - Entities of nodes disconnected for longer than a configurable time (option
+>   *Remove entities of nodes disconnected for longer than*, in minutes, default
+>   1440 = 24 h, 0 = never) are removed automatically, and recreated if the node
+>   comes back.
 >
 > Tested with Tdarr 3.11.00 and Home Assistant 2026.12. Install by adding this
 > repository to HACS as a custom repository (category *Integration*). This fork is
@@ -46,7 +50,7 @@ Requires Home Assistant 2024.11 or newer.
 
 ## Additional Information
 
-The integration will automatically add new nodes and libraries as they appear, without reloading the integration. Node sensors show "Offline" (and node pause switches become unavailable) when a node disconnects. Old nodes that are no longer used will need to be manually deleted from HA.
+The integration will automatically add new nodes and libraries as they appear, without reloading the integration. Node sensors show "Offline" (and node pause switches become unavailable) when a node disconnects. Nodes that stay disconnected for longer than the *Remove entities of nodes disconnected for longer than* option (default 24 hours, `0` disables it) have their entities removed automatically; they are recreated if the node reconnects. The time only counts while the Tdarr server answers, so a server outage never removes nodes, and it restarts with Home Assistant.
 
 All sensors display any available additional info in the sensor attributes section. This information can be used by you to create more verbose sensors using Home Assistant templates. 
 

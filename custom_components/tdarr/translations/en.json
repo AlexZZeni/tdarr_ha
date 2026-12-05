@@ -35,6 +35,7 @@
                 "data": {
                     "update_interval": "Interval to poll Server (Seconds)",
                     "library_scan_interval": "Interval to poll Library statistics (Seconds, these queries are heavy on the Tdarr server)",
+                    "node_remove_after": "Remove entities of nodes disconnected for longer than (Minutes, 0 = never)",
                     "apikey": "Tdarr API Key (Only if auth is enabled otherwise leave blank)"
                 },
                 "description": "Configure Server Options"

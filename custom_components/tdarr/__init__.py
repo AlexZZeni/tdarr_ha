@@ -8,9 +8,10 @@ from datetime import timedelta
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
@@ -24,6 +25,8 @@ from .const import (
     LIBRARY_SCAN_INTERVAL,
     LIBRARY_SCAN_INTERVAL_DEFAULT,
     MANUFACTURER,
+    NODE_REMOVE_AFTER,
+    NODE_REMOVE_AFTER_DEFAULT,
     SERVERIP,
     SERVERPORT,
     UPDATE_INTERVAL,
@@ -101,6 +104,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(options_update_listener))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Remove entities of nodes that stay disconnected (see NODE_REMOVE_AFTER)
+    coordinator.async_remove_stale_nodes()
+    entry.async_on_unload(
+        coordinator.async_add_listener(coordinator.async_remove_stale_nodes)
+    )
 
     return True
 
@@ -192,6 +201,13 @@ class TdarrDataUpdateCoordinator(DataUpdateCoordinator):
             LIBRARY_SCAN_INTERVAL, LIBRARY_SCAN_INTERVAL_DEFAULT
         )
         self._last_library_fetch = None
+        # Node entity keys ("node_<name>") already added by each platform, so
+        # they are re-added if a removed node reconnects
+        self.known_nodes: dict[str, set[str]] = {"sensor": set(), "switch": set()}
+        self._node_remove_after = (
+            entry.options.get(NODE_REMOVE_AFTER, NODE_REMOVE_AFTER_DEFAULT) * 60
+        )
+        self._node_missing_since: dict[str, float] = {}
 
         super().__init__(
             hass,
@@ -237,6 +253,66 @@ class TdarrDataUpdateCoordinator(DataUpdateCoordinator):
             ) from ex
 
         return data
+
+    def _online_node_keys(self) -> set[str]:
+        """Return the names and IDs of the nodes currently connected."""
+        keys = set()
+        for node_id, node in (self.data or {}).get("nodes", {}).items():
+            keys.add(str(node_id))
+            if isinstance(node, dict):
+                if node.get("nodeName"):
+                    keys.add(str(node["nodeName"]))
+                if node.get("_id"):
+                    keys.add(str(node["_id"]))
+        return keys
+
+    @callback
+    def async_remove_stale_nodes(self) -> None:
+        """Remove entities of nodes missing for longer than the configured time.
+
+        Node entities have unique IDs ``<server>-tdarr_node_<name>``, with an
+        ``_fps`` (sensor) or ``_paused`` (switch) suffix. Time only counts
+        while the server answers, so a Tdarr outage never removes nodes. The
+        clock restarts with Home Assistant.
+        """
+        if not self._node_remove_after or not self.last_update_success:
+            return
+
+        online = self._online_node_keys()
+        prefix = f"{self.serverip}-tdarr_node_"
+        ent_reg = er.async_get(self.hass)
+        now = time.monotonic()
+
+        for reg_entry in er.async_entries_for_config_entry(
+            ent_reg, self.config_entry.entry_id
+        ):
+            unique_id = reg_entry.unique_id
+            if not unique_id.startswith(prefix):
+                continue
+            rest = unique_id[len(prefix):]
+            candidates = {rest}
+            for suffix in ("_fps", "_paused"):
+                if rest.endswith(suffix):
+                    candidates.add(rest[: -len(suffix)])
+
+            if candidates & online:
+                self._node_missing_since.pop(unique_id, None)
+                continue
+
+            missing_since = self._node_missing_since.setdefault(unique_id, now)
+            if now - missing_since < self._node_remove_after:
+                continue
+
+            _LOGGER.info(
+                "Removing %s: Tdarr node missing for more than %s minutes",
+                reg_entry.entity_id,
+                self._node_remove_after // 60,
+            )
+            ent_reg.async_remove(reg_entry.entity_id)
+            self._node_missing_since.pop(unique_id, None)
+            for known in self.known_nodes.values():
+                for name in candidates:
+                    known.discard("node_" + name)
 
 
 class TdarrEntity(CoordinatorEntity):
