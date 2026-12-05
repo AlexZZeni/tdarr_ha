@@ -10,6 +10,9 @@
 >   *Remove entities of nodes disconnected for longer than*, in minutes, default
 >   1440 = 24 h, 0 = never) are removed automatically, and recreated if the node
 >   comes back.
+>- Large and constantly changing node attributes (`schedule`, `config`,
+>   `processes`, `resStats`, `lastSeenTime`, `workers`, ...) are excluded from the
+>   recorder, so a node no longer writes ~4.5 KB to the database on every poll.
 >
 > Tested with Tdarr 3.11.00 and Home Assistant 2026.12. Install by adding this
 > repository to HACS as a custom repository (category *Integration*). This fork is

@@ -59,6 +59,23 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 class TdarrSensor(TdarrEntity, SensorEntity):
     """Representation of a Tdarr sensor."""
 
+    # Node sensors copy the whole node object into their attributes (~4.5 KB
+    # on Tdarr 3.x). resStats, processes and lastSeenTime change on every
+    # poll, so without this the recorder would store a new copy every minute.
+    # These stay visible in the UI but are not written to the database.
+    _unrecorded_attributes = frozenset(
+        {
+            "config",
+            "current_files",
+            "lastSeenTime",
+            "processes",
+            "queueLengths",
+            "resStats",
+            "schedule",
+            "workers",
+        }
+    )
+
     def __init__(self, coordinator, sensor, options, sensor_type):
         """Initialize the sensor."""
         self.sensor = sensor
